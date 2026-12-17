@@ -1,0 +1,10 @@
+# Les variables d'environnement (fichier .env) priment.
+
+collecte:
+  subreddits: [smartphones, Android, apple]
+  intervalle: 30                # secondes entre deux relevés
+  releve_actives: 10            # tous les 10 relevés, mise à jour des discussions les plus actives
+
+kinesis:
+  flux: reddit-messages
+  partitions: 1
