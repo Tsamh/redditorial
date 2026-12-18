@@ -1,0 +1,110 @@
+# Les règles sur les discussions renvoient une ligne par fil : Grafana crée une alerte distincte pour chacun.
+apiVersion: 1
+groups:
+- orgId: 1
+  name: veille
+  folder: redditorial
+  interval: 1m
+  rules:
+  - uid: fil-polemique
+    title: Polémique en cours
+    condition: B
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    labels:
+      gravite: haute
+    annotations:
+      summary: 'Polémique : {{ $labels.titre }}'
+      description: '{{ $values.A }} commentaires en 10 minutes dans r/{{ $labels.subreddit }}. {{ $labels.lien }}'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: redditorial
+      model:
+        refId: A
+        format: table
+        rawQuery: true
+        editorMode: code
+        rawSql: SELECT titre, subreddit, lien, recents FROM fils_en_alerte WHERE motif = 'polémique'
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: fil-engouement
+    title: Discussion qui s'emballe
+    condition: B
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    labels:
+      gravite: normale
+    annotations:
+      summary: 'Discussion très active : {{ $labels.titre }}'
+      description: '{{ $values.A }} commentaires en 10 minutes dans r/{{ $labels.subreddit }}. {{ $labels.lien }}'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: redditorial
+      model:
+        refId: A
+        format: table
+        rawQuery: true
+        editorMode: code
+        rawSql: SELECT titre, subreddit, lien, recents FROM fils_en_alerte WHERE motif = 'engouement'
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: collecte-arretee
+    title: Collecte interrompue
+    condition: B
+    for: 5m
+    noDataState: Alerting
+    execErrState: Error
+    labels:
+      gravite: haute
+    annotations:
+      summary: Aucune donnée fraîche depuis plus de 15 minutes
+      description: Vérifier les journaux du producteur et du consommateur.
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: redditorial
+      model:
+        refId: A
+        format: table
+        rawQuery: true
+        editorMode: code
+        rawSql: SELECT extract(epoch FROM now() - max(releve_le)) / 60 AS minutes FROM messages
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 15

@@ -1,0 +1,16 @@
+apiVersion: 1
+datasources:
+  - name: PostgreSQL
+    uid: redditorial
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: postgres:5432
+    user: grafana          # compte en lecture seule
+    isDefault: true
+    secureJsonData:
+      password: $GRAFANA_DB_PASSWORD
+    jsonData:
+      database: redditorial
+      sslmode: disable     # réseau interne de Docker
+      postgresVersion: 1500
+      maxOpenConns: 5
