@@ -1,0 +1,81 @@
+# Usage local : les ports ne sont ouverts que sur la machine hôte.
+x-kinesis: &kinesis
+  KINESIS_ENDPOINT: http://localstack:4566
+  AWS_DEFAULT_REGION: eu-west-1
+  AWS_ACCESS_KEY_ID: test
+  AWS_SECRET_ACCESS_KEY: test
+
+services:
+  localstack:
+    image: localstack/localstack:4.9
+    environment:
+      SERVICES: kinesis
+    ports: ["127.0.0.1:4566:4566"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:4566/_localstack/health | grep -Eq '\"kinesis\": \"(available|running)\"'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: redditorial
+      POSTGRES_DB: redditorial
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-redditorial}
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-lecture}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./sql/lecture_seule.sql:/docker-entrypoint-initdb.d/lecture_seule.sql:ro
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      # -h : pendant l'initialisation, le serveur provisoire n'écoute que sur la socket locale
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "redditorial"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  producteur:
+    build: { context: ., target: collecte }
+    # discussions simulées par défaut ; pour l'API Reddit : PRODUCTEUR_OPTIONS= (vide) et REDDIT_* dans .env
+    command: python -m redditorial.producteur ${PRODUCTEUR_OPTIONS---demo --intervalle 10}
+    environment:
+      <<: *kinesis
+      REDDIT_CLIENT_ID: ${REDDIT_CLIENT_ID:-}
+      REDDIT_CLIENT_SECRET: ${REDDIT_CLIENT_SECRET:-}
+      REDDIT_USER_AGENT: ${REDDIT_USER_AGENT:-}
+    depends_on:
+      localstack: { condition: service_healthy }
+    restart: unless-stopped
+
+  consommateur:
+    build: { context: ., target: traitement }
+    environment:
+      <<: *kinesis
+      DATABASE_URL: postgresql://redditorial:${POSTGRES_PASSWORD:-redditorial}@postgres:5432/redditorial
+    depends_on:
+      localstack: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana-oss:11.6.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_DEFAULT_LANGUAGE: fr-FR
+      GRAFANA_DB_PASSWORD: ${GRAFANA_DB_PASSWORD:-lecture}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/tableaux:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  postgres:
+  grafana:
