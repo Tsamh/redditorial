@@ -8,3 +8,10 @@ collecte:
 kinesis:
   flux: reddit-messages
   partitions: 1
+
+analyse:
+  # Mots absents du lexique de VADER, importants pour les produits suivis : de -4 (très négatif) à 4 (très positif)
+  lexique: {swelling: -2.5, overheating: -2, bricked: -3, refund: -1, laggy: -1.5}
+
+stockage:
+  retention_jours: 90

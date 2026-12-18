@@ -30,6 +30,9 @@ class Config:
     client_id: str = field(default="", repr=False)
     client_secret: str = field(default="", repr=False)
     user_agent: str = ""
+    base_url: str = field(default="postgresql://redditorial:redditorial@localhost:5432/redditorial", repr=False)
+    retention_jours: int = 90
+    lexique: dict[str, float] = field(default_factory=dict)
 
 
 def _positif(section: dict, nom: str, defaut: int) -> int:
@@ -37,6 +40,14 @@ def _positif(section: dict, nom: str, defaut: int) -> int:
     if not isinstance(valeur, int) or isinstance(valeur, bool) or valeur < 1:
         raise ConfigError(f"{nom} : entier strictement positif attendu, reçu {valeur!r}")
     return valeur
+
+
+def _lexique(brut: dict) -> dict[str, float]:
+    """Échelle de VADER : -4 (très négatif) à 4 (très positif)."""
+    for mot, poids in brut.items():
+        if isinstance(poids, bool) or not isinstance(poids, (int, float)) or not -4 <= poids <= 4:
+            raise ConfigError(f"lexique : nombre entre -4 et 4 attendu pour {mot!r}, reçu {poids!r}")
+    return {str(mot).lower(): float(poids) for mot, poids in brut.items()}
 
 
 def charger_config(chemin: str | Path | None = None, env: dict | None = None) -> Config:
@@ -49,6 +60,7 @@ def charger_config(chemin: str | Path | None = None, env: dict | None = None) ->
     except (OSError, yaml.YAMLError) as exc:
         raise ConfigError(f"fichier de configuration illisible : {chemin} ({exc})") from exc
     collecte, kinesis = brut.get("collecte") or {}, brut.get("kinesis") or {}
+    analyse, stockage = brut.get("analyse") or {}, brut.get("stockage") or {}
     subreddits = [str(s) for s in collecte.get("subreddits") or []]
     invalides = [s for s in subreddits if not NOM_SUBREDDIT.match(s)]
     if not subreddits or invalides:
@@ -64,4 +76,7 @@ def charger_config(chemin: str | Path | None = None, env: dict | None = None) ->
         client_id=(env.get("REDDIT_CLIENT_ID") or "").strip(),
         client_secret=(env.get("REDDIT_CLIENT_SECRET") or "").strip(),
         user_agent=(env.get("REDDIT_USER_AGENT") or "").strip(),
+        base_url=env.get("DATABASE_URL") or Config.base_url,
+        retention_jours=_positif(stockage, "retention_jours", Config.retention_jours),
+        lexique=_lexique(analyse.get("lexique") or {}),
     )
