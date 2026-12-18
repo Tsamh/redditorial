@@ -23,7 +23,7 @@ PERIODE_CRISE, DUREE_CRISE = 40, 8  # en relevés
 class ClientDemo:
     """Même interface que ClientReddit ; chaque relevé avance l'horloge simulée de `pas` secondes."""
 
-    def __init__(self, graine: int | None = None, debut: datetime | None = None, pas: int = 30):
+    def __init__(self, graine: int | None = None, debut: datetime | None = None, pas: float = 30):
         self.alea, self.instant, self.pas = random.Random(graine), debut or datetime.now(timezone.utc), pas
         self.numero, self.prochain, self.publications, self.crise = 0, int(self.instant.timestamp()) * 1000, [], None
 

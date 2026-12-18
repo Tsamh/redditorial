@@ -93,10 +93,11 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGTERM, _arreter)  # docker stop
     try:
         cfg = charger_config()
-        source = ClientDemo() if args.demo else ClientReddit(cfg.client_id, cfg.client_secret, cfg.user_agent)
+        intervalle = cfg.intervalle if args.intervalle is None else args.intervalle
+        # l'horloge simulée suit l'horloge réelle : les messages ne sont jamais datés du futur
+        source = ClientDemo(pas=intervalle) if args.demo else ClientReddit(cfg.client_id, cfg.client_secret, cfg.user_agent)
         kinesis = client_kinesis(cfg)
         preparer_flux(kinesis, cfg.flux, cfg.partitions)
-        intervalle = cfg.intervalle if args.intervalle is None else args.intervalle
         for numero, lot in enumerate(surveiller(source, cfg.subreddits, intervalle, cfg.releve_actives), 1):
             instant = datetime.now(timezone.utc)
             messages = [m for m in (normaliser(o, instant) for o in lot) if m]

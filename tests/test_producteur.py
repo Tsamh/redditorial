@@ -3,22 +3,11 @@ from collections import Counter
 from datetime import datetime, timezone
 
 import pytest
-from moto import mock_aws
 
 from redditorial import demo, producteur
 from redditorial.modele import normaliser
 
 INSTANT = datetime(2026, 12, 17, 12, tzinfo=timezone.utc)
-
-
-@pytest.fixture
-def kinesis(monkeypatch):
-    for nom, valeur in {"AWS_ACCESS_KEY_ID": "test", "AWS_SECRET_ACCESS_KEY": "test", "AWS_DEFAULT_REGION": "eu-west-1", "KINESIS_ENDPOINT": ""}.items():
-        monkeypatch.setenv(nom, valeur)
-    with mock_aws():
-        client = producteur.client_kinesis(producteur.charger_config())
-        producteur.preparer_flux(client, "reddit-messages", 1)
-        yield client
 
 
 def _lire(kinesis):

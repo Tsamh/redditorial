@@ -1,3 +1,5 @@
--r requirements.txt
+-r requirements-analyse.txt
 moto[kinesis]>=5,<6
 pytest>=8
+# PostgreSQL embarqué pour les tests ; sinon, définir TEST_DATABASE_URL
+pgserver>=0.1.4; python_version < "3.13"

@@ -47,4 +47,4 @@ def normaliser(objet: dict, releve_le: datetime) -> dict | None:
 
 
 def serialiser(message: dict) -> bytes:
-    return json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace")
